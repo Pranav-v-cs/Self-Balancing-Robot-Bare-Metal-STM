@@ -71,7 +71,7 @@ void i2c_init() {
 
 void i2c_write(uint8_t addr, uint8_t reg, uint8_t data) {}
 
-void i2c_read() {}
+void i2c_read() { ; }
 
 void calibrate_sensors() {}
 
