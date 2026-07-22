@@ -123,6 +123,10 @@ class PidGains(BaseModel):
     kd: float = 0.8
 
 
+class TelemetryBatch(BaseModel):
+    samples: List[TelemetrySample]
+
+
 # ==========================================================
 # PID State (loaded from disk on startup)
 # ==========================================================
@@ -154,6 +158,20 @@ async def receive_telemetry(sample: TelemetrySample):
     await broadcast(data)
 
     return {"status": "ok"}
+
+
+@app.post("/telemetry/batch")
+async def receive_telemetry_batch(batch: TelemetryBatch):
+    for sample in batch.samples:
+        data = sample.model_dump()
+
+        if data["timestamp"] is None:
+            data["timestamp"] = datetime.now(timezone.utc).isoformat()
+
+        append_jsonl(TELEMETRY_FILE, data)
+        await broadcast(data)
+
+    return {"status": "ok", "count": len(batch.samples)}
 
 
 @app.get("/telemetry/history")
