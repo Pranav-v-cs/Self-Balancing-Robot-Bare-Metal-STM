@@ -65,7 +65,7 @@ struct TelemetryPacket {
     uint32_t ticks;
     float    accel_angle;
     float    pid_output;
-    float    gyro_angle;
+    float    kalman_angle;
 };
 
 struct PidGains {
@@ -206,9 +206,9 @@ bool readUartPacket(TelemetryPacket& pkt)
     for (int i = 0; i < 17; i++)
         buf[i] = stmSerial.read();
 
-    // Verify checksum (XOR of sync + 17 bytes = 18 bytes total)
+    // Verify checksum (XOR of sync + 16 payload bytes = 18 bytes total)
     uint8_t checksum = SYNC_TELEMETRY;
-    for (int i = 0; i < 17; i++)
+    for (int i = 0; i < 16; i++)
         checksum ^= buf[i];
 
     if (checksum != buf[16])
@@ -221,7 +221,7 @@ bool readUartPacket(TelemetryPacket& pkt)
     memcpy(&pkt.ticks,       &buf[0],  4);
     memcpy(&pkt.accel_angle, &buf[4],  4);
     memcpy(&pkt.pid_output,  &buf[8],  4);
-    memcpy(&pkt.gyro_angle,  &buf[12], 4);
+    memcpy(&pkt.kalman_angle,&buf[12], 4);
 
     return true;
 }
@@ -275,8 +275,8 @@ void postTelemetryBatch()
     {
         JsonObject s = samples.createNestedObject();
         s["ACCEL_ANGLE"]  = sampleBuffer[i].accel_angle;
-        s["GYRO_ANGLE"]   = sampleBuffer[i].gyro_angle;
-        s["KALMAN_ANGLE"] = 0.0f;  // Computed server-side if needed
+        s["GYRO_ANGLE"]   = 0.0f;   // Raw gyro rate not transmitted
+        s["KALMAN_ANGLE"] = sampleBuffer[i].kalman_angle;
         s["PID_OUT"]      = sampleBuffer[i].pid_output;
         s["PWM_OUT"]      = 0;     // Not transmitted in current protocol
         s["timestamp"]    = sampleBuffer[i].ticks;

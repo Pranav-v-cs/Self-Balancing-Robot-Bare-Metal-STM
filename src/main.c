@@ -10,6 +10,7 @@
 #include "mpu6050.h"
 #include "kalman.h"
 #include "pid.h"
+#include "usart.h"
 
 /*=========================================================
  * Global Objects
@@ -33,6 +34,8 @@ int main(void)
     i2c_init();
 
     pwm_init();
+
+    uart_init();
 
     delay(50);
 
@@ -61,6 +64,8 @@ int main(void)
              PID_OUTPUT_MIN,
              PID_OUTPUT_MAX);
 
+    /* Seed Kalman with first accel reading */
+
     MPU_Reading reading;
 
     read_sensor_value(&reading);
@@ -72,35 +77,61 @@ int main(void)
 
     kalman.angle = accelAngle;
 
-    uint16_t pwm_val = 0;
-
     /*=====================================================*/
+
+    uint32_t prev_ticks = ticks;
 
     while (1)
     {
+        /* --- dt --- */
+
+        uint32_t now = ticks;
+
+        float dt = (now - prev_ticks) / 1000.0f;
+
+        prev_ticks = now;
+
+        /* --- Read sensor --- */
+
         read_sensor_value(&reading);
 
-        /*
-         * Temporary PWM Demo
-         */
+        /* --- Accel angle --- */
 
-        pwm_set_duty_cycle(pwm_val);
+        accelAngle =
+            atan2f(reading.ACCEL_Y,
+                   reading.ACCEL_Z)
+            * 180.0f / PI;
 
-        pwm_val += 100;
+        /* --- Kalman filter --- */
 
-        if (pwm_val > 1000)
-            pwm_val = 0;
+        float kalmanAngle =
+            kalman_filter_update(&kalman,
+                                 accelAngle,
+                                 reading.GYRO_X,
+                                 dt);
 
-        /*
-         * Blink PC13 LED
-         */
+        /* --- PID (setpoint = 0, upright) --- */
 
-        gpio_led_on();
+        float pidOutput =
+            pid_update(&pid,
+                       0.0f,
+                       kalmanAngle,
+                       dt);
 
-        delay(100);
+        /* --- Send telemetry via UART --- */
 
-        gpio_led_off();
+        write_data(ticks,
+                   accelAngle,
+                   pidOutput,
+                   kalmanAngle);
 
-        delay(100);
+        /* --- Live PID tuning (non-blocking) --- */
+
+        if (uart_data_available())
+            read_gain(&pid);
+
+        /* --- 10 ms loop --- */
+
+        delay(10);
     }
 }

@@ -1,4 +1,4 @@
-#include "uart.h"
+#include "usart.h"
 #include "stm32f103xx.h"
 
 /*=========================================================
@@ -38,6 +38,15 @@ void uart_init(void)
     USART1.CR1 = (1U << 13) |
                  (1U << 3)  |
                  (1U << 2);
+}
+
+/*=========================================================
+ * Check if RX data is available (non-blocking)
+ *=========================================================*/
+
+uint8_t uart_data_available(void)
+{
+    return (USART1.SR & (1U << 5)) != 0;
 }
 
 /*=========================================================
@@ -91,13 +100,13 @@ void read_gain(PIDController *pid)
 /*=========================================================
  * Write Telemetry (MCU → PC)
  *
- * Packet: [0xAA][ticks:4][accel:4][output:4][gyro:4][checksum:1]
+ * Packet: [0xAA][ticks:4][accel:4][output:4][kalman:4][checksum:1]
  *=========================================================*/
 
 void write_data(uint32_t timestamp,
                 float accel_angle,
                 float pid_output,
-                float gyro_angle)
+                float kalman_angle)
 {
     uint8_t buf[18];
 
@@ -116,7 +125,7 @@ void write_data(uint32_t timestamp,
     {
         buf[5 + i]  = ((uint8_t *)&accel_angle)[i];
         buf[9 + i]  = ((uint8_t *)&pid_output)[i];
-        buf[13 + i] = ((uint8_t *)&gyro_angle)[i];
+        buf[13 + i] = ((uint8_t *)&kalman_angle)[i];
     }
 
     /* Compute checksum (XOR of bytes 0..16) */

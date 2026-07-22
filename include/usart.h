@@ -8,9 +8,11 @@
 
 void uart_init(void);
 
+uint8_t uart_data_available(void);
+
 void read_gain(PIDController *pid);
 
 void write_data(uint32_t timestamp,
                 float accel_angle,
                 float pid_output,
-                float gyro_angle);
+                float kalman_angle);
