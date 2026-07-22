@@ -69,6 +69,7 @@ set(SOURCES
     src/systick.c
     src/gpio.c
     src/i2c.c
+    src/uart.c
     src/pwm.c
 
     src/mpu6050.c

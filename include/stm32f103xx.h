@@ -59,6 +59,17 @@ typedef struct
     volatile uint32_t CCR4;
 } TIM_Reg;
 
+typedef struct
+{
+    volatile uint32_t SR;
+    volatile uint32_t DR;
+    volatile uint32_t BRR;
+    volatile uint32_t CR1;
+    volatile uint32_t CR2;
+    volatile uint32_t CR3;
+    volatile uint32_t GTPR;
+} USART_Reg;
+
 /* =========================
    Base Addresses
    ========================= */
@@ -69,6 +80,7 @@ typedef struct
 #define GPIOC_BASE_ADDRESS   0x40011000
 #define I2C1_BASE_ADDRESS    0x40005400
 #define TIM2_BASE_ADDRESS    0x40000000
+#define USART1_BASE_ADDRESS  0x40013800
 #define SYSTICK_BASE_ADDRESS 0xE000E010UL
 
 /* =========================
@@ -87,6 +99,8 @@ typedef struct
 #define GPIOC (*(volatile GPIO_Reg *)(GPIOC_BASE_ADDRESS))
 
 #define I2C1 (*(volatile I2C_Reg *)(I2C1_BASE_ADDRESS))
+
+#define USART1 (*(volatile USART_Reg *)(USART1_BASE_ADDRESS))
 
 #define TIM2 (*(volatile TIM_Reg *)(TIM2_BASE_ADDRESS))
 
