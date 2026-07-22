@@ -1,32 +1,107 @@
-cmake_minimum_required(VERSION 3.15)
-
-# 1. FORCE BARE-METAL COMPILER TARGETS
+cmake_minimum_required(VERSION 3.20)
 set(CMAKE_SYSTEM_NAME Generic)
-set(CMAKE_SYSTEM_PROCESSOR arm)
-
-# BYPASS THE CMAKE COMPILER TEST (CRITICAL FIX FOR BARE-METAL)
-set(CMAKE_TRY_COMPILE_TARGET_TYPE "STATIC_LIBRARY")
+set(CMAKE_SYSTEM_PROCESSOR cortex-m3)
 
 set(CMAKE_C_COMPILER arm-none-eabi-gcc)
-set(CMAKE_ASM_COMPILER arm-none-eabi-gcc)
-set(CMAKE_OBJCOPY arm-none-eabi-objcopy)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+project(SelfBalancingRobot C)
 
-# 2. Now initialize your project mapping
-project(blue_pill_blink C ASM)
+# ==========================================================
+# Compiler Settings
+# ==========================================================
 
-# 3. Apply your custom bare-metal compiler flags
-set(COMMON_FLAGS "-mcpu=cortex-m3 -mthumb -ffreestanding -nostdlib")
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${COMMON_FLAGS} -O2")
-set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} ${COMMON_FLAGS}")
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
-# 4. Link everything using your custom link.ld script
-set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -T ${CMAKE_CURRENT_SOURCE_DIR}/link.ld -Wl,--gc-sections")
+# ==========================================================
+# CPU Options
+# ==========================================================
 
-# 5. Create the primary executable target (.elf)
-add_executable(firmware.elf main.c)
+set(MCU_FLAGS
+    -mcpu=cortex-m3
+    -mthumb
+)
 
-# 6. Automatically extract the raw .bin file after compiling
-add_custom_command(TARGET firmware.elf POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary firmware.elf firmware.bin
-    COMMENT "Extracting raw binary payload to firmware.bin..."
+# ==========================================================
+# Compiler Flags
+# ==========================================================
+
+add_compile_options(
+    ${MCU_FLAGS}
+    -Wall
+    -Wextra
+    -Wpedantic
+    -O0
+    -ffreestanding
+    -ffunction-sections
+    -fdata-sections
+)
+
+# ==========================================================
+# Linker Flags
+# ==========================================================
+
+add_link_options(
+    ${MCU_FLAGS}
+    -T${CMAKE_SOURCE_DIR}/linker.ld
+    -nostartfiles
+    -specs=nosys.specs
+    -Wl,--gc-sections
+)
+
+# ==========================================================
+# Include Directories
+# ==========================================================
+
+include_directories(
+    ${CMAKE_SOURCE_DIR}/include
+)
+
+# ==========================================================
+# Source Files
+# ==========================================================
+
+set(SOURCES
+
+    src/startup.c
+    src/main.c
+
+    src/systick.c
+    src/gpio.c
+    src/i2c.c
+    src/pwm.c
+
+    src/mpu6050.c
+
+    src/kalman.c
+    src/pid.c
+)
+
+# ==========================================================
+# Executable
+# ==========================================================
+
+add_executable(${PROJECT_NAME}.elf
+    ${SOURCES}
+)
+
+target_link_libraries(${PROJECT_NAME}.elf
+    m
+)
+
+# ==========================================================
+# Generate HEX and BIN
+# ==========================================================
+
+add_custom_command(TARGET ${PROJECT_NAME}.elf POST_BUILD
+
+    COMMAND arm-none-eabi-objcopy
+            -O ihex
+            $<TARGET_FILE:${PROJECT_NAME}.elf>
+            ${PROJECT_NAME}.hex
+
+    COMMAND arm-none-eabi-objcopy
+            -O binary
+            $<TARGET_FILE:${PROJECT_NAME}.elf>
+            ${PROJECT_NAME}.bin
 )
