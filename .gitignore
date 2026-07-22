@@ -1,1 +1,5 @@
 build/
+backend/data/*.jsonl
+backend/__pycache__/
+frontend/node_modules/
+frontend/dist/
