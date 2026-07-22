@@ -12,7 +12,9 @@ uint8_t uart_data_available(void);
 
 void read_gain(PIDController *pid);
 
-void write_data(uint32_t timestamp,
-                float accel_angle,
+void write_data(float accel_angle,
+                float gyro_angle,
+                float kalman_angle,
                 float pid_output,
-                float kalman_angle);
+                float pwm_out,
+                uint32_t ticks);

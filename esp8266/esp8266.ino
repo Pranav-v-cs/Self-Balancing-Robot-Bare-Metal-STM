@@ -10,8 +10,8 @@
  *    SoftwareSerial (9600) — Cross-MC UART with STM32
  *    WiFi       — HTTP + WebSocket to FastAPI server
  *
- *  STM32 → ESP Telemetry Packet (18 bytes):
- *    [0xAA][ticks:4][accel:4][output:4][gyro:4][checksum:1]
+ *  STM32 → ESP Telemetry Packet (26 bytes):
+ *    [0xAA][accel:4][gyro:4][kalman:4][pid:4][pwm:4][ticks:4][checksum:1]
  *
  *  ESP → STM32 PID Packet (14 bytes):
  *    [0xBB][Kp:4][Ki:4][Kd:4][checksum:1]
@@ -62,10 +62,12 @@ const uint16_t SERVER_PORT = 8000;
  * ========================================================== */
 
 struct TelemetryPacket {
-    uint32_t ticks;
     float    accel_angle;
-    float    pid_output;
+    float    gyro_angle;
     float    kalman_angle;
+    float    pid_output;
+    float    pwm_out;
+    uint32_t ticks;
 };
 
 struct PidGains {
@@ -194,34 +196,36 @@ bool readUartPacket(TelemetryPacket& pkt)
     if (stmSerial.read() != SYNC_TELEMETRY)
         return false;
 
-    // Wait for full packet (17 more bytes after sync)
+    // Wait for full packet (25 more bytes after sync)
     unsigned long start = millis();
-    while (stmSerial.available() < 17)
+    while (stmSerial.available() < 25)
     {
         if (millis() - start > 50)
             return false;
     }
 
-    uint8_t buf[17];
-    for (int i = 0; i < 17; i++)
+    uint8_t buf[25];
+    for (int i = 0; i < 25; i++)
         buf[i] = stmSerial.read();
 
-    // Verify checksum (XOR of sync + 16 payload bytes = 18 bytes total)
+    // Verify checksum (XOR of sync + 25 payload bytes = 26 bytes total)
     uint8_t checksum = SYNC_TELEMETRY;
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < 24; i++)
         checksum ^= buf[i];
 
-    if (checksum != buf[16])
+    if (checksum != buf[24])
     {
         Serial.println("[UART] Checksum error");
         return false;
     }
 
     // Unpack (little-endian, same as ARM)
-    memcpy(&pkt.ticks,       &buf[0],  4);
-    memcpy(&pkt.accel_angle, &buf[4],  4);
-    memcpy(&pkt.pid_output,  &buf[8],  4);
-    memcpy(&pkt.kalman_angle,&buf[12], 4);
+    memcpy(&pkt.accel_angle, &buf[0],  4);
+    memcpy(&pkt.gyro_angle,  &buf[4],  4);
+    memcpy(&pkt.kalman_angle,&buf[8],  4);
+    memcpy(&pkt.pid_output,  &buf[12], 4);
+    memcpy(&pkt.pwm_out,     &buf[16], 4);
+    memcpy(&pkt.ticks,       &buf[20], 4);
 
     return true;
 }
@@ -275,11 +279,11 @@ void postTelemetryBatch()
     {
         JsonObject s = samples.createNestedObject();
         s["ACCEL_ANGLE"]  = sampleBuffer[i].accel_angle;
-        s["GYRO_ANGLE"]   = 0.0f;   // Raw gyro rate not transmitted
+        s["GYRO_ANGLE"]   = sampleBuffer[i].gyro_angle;
         s["KALMAN_ANGLE"] = sampleBuffer[i].kalman_angle;
         s["PID_OUT"]      = sampleBuffer[i].pid_output;
-        s["PWM_OUT"]      = 0;     // Not transmitted in current protocol
-        s["timestamp"]    = sampleBuffer[i].ticks;
+        s["PWM_OUT"]      = sampleBuffer[i].pwm_out;
+        s["timestamp"]    = String(sampleBuffer[i].ticks);
     }
 
     String payload;

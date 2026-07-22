@@ -13,6 +13,16 @@
 #include "usart.h"
 
 /*=========================================================
+ * Debug: send a telemetry packet with known values
+ *=========================================================*/
+
+static void debug_tx(const char *label)
+{
+    write_data(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, ticks);
+    (void)label;
+}
+
+/*=========================================================
  * Global Objects
  *=========================================================*/
 
@@ -28,14 +38,19 @@ int main(void)
     /* Initialize Hardware */
 
     systick_init();
+    debug_tx("systick");
 
     gpio_init();
+    debug_tx("gpio");
 
     i2c_init();
+    debug_tx("i2c");
 
     pwm_init();
+    debug_tx("pwm");
 
     uart_init();
+    debug_tx("uart");
 
     delay(50);
 
@@ -47,9 +62,13 @@ int main(void)
 
     delay(50);
 
+    debug_tx("mpu6050_wake");
+
     /* Sensor Calibration */
 
     calibrate_sensors();
+
+    debug_tx("calibration");
 
     /* Kalman Filter */
 
@@ -76,6 +95,8 @@ int main(void)
         * 180.0f / PI;
 
     kalman.angle = accelAngle;
+
+    debug_tx("ready");
 
     /*=====================================================*/
 
@@ -120,10 +141,12 @@ int main(void)
 
         /* --- Send telemetry via UART --- */
 
-        write_data(ticks,
-                   accelAngle,
+        write_data(accelAngle,
+                   reading.GYRO_X,
+                   kalmanAngle,
                    pidOutput,
-                   kalmanAngle);
+                   0.0f,
+                   ticks);
 
         /* --- Live PID tuning (non-blocking) --- */
 

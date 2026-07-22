@@ -98,48 +98,52 @@ void read_gain(PIDController *pid)
 }
 
 /*=========================================================
- * Write Telemetry (MCU → PC)
+ * Write Telemetry (MCU → ESP)
  *
- * Packet: [0xAA][ticks:4][accel:4][output:4][kalman:4][checksum:1]
+ * Packet: [0xAA][accel:4][gyro:4][kalman:4][pid:4][pwm:4][ticks:4][checksum:1]
  *=========================================================*/
 
-void write_data(uint32_t timestamp,
-                float accel_angle,
+void write_data(float accel_angle,
+                float gyro_angle,
+                float kalman_angle,
                 float pid_output,
-                float kalman_angle)
+                float pwm_out,
+                uint32_t ticks)
 {
-    uint8_t buf[18];
+    uint8_t buf[26];
 
     buf[0] = UART_SYNC_TX;
-
-    /* Pack timestamp (little-endian) */
-
-    buf[1] = (uint8_t)(timestamp);
-    buf[2] = (uint8_t)(timestamp >> 8);
-    buf[3] = (uint8_t)(timestamp >> 16);
-    buf[4] = (uint8_t)(timestamp >> 24);
 
     /* Pack floats (little-endian, same as ARM) */
 
     for (uint32_t i = 0; i < 4; i++)
     {
-        buf[5 + i]  = ((uint8_t *)&accel_angle)[i];
-        buf[9 + i]  = ((uint8_t *)&pid_output)[i];
-        buf[13 + i] = ((uint8_t *)&kalman_angle)[i];
+        buf[1  + i] = ((uint8_t *)&accel_angle)[i];
+        buf[5  + i] = ((uint8_t *)&gyro_angle)[i];
+        buf[9  + i] = ((uint8_t *)&kalman_angle)[i];
+        buf[13 + i] = ((uint8_t *)&pid_output)[i];
+        buf[17 + i] = ((uint8_t *)&pwm_out)[i];
     }
 
-    /* Compute checksum (XOR of bytes 0..16) */
+    /* Pack ticks (little-endian) */
+
+    buf[21] = (uint8_t)(ticks);
+    buf[22] = (uint8_t)(ticks >> 8);
+    buf[23] = (uint8_t)(ticks >> 16);
+    buf[24] = (uint8_t)(ticks >> 24);
+
+    /* Compute checksum (XOR of bytes 0..24) */
 
     uint8_t checksum = 0;
 
-    for (uint32_t i = 0; i < 17; i++)
+    for (uint32_t i = 0; i < 25; i++)
         checksum ^= buf[i];
 
-    buf[17] = checksum;
+    buf[25] = checksum;
 
     /* Send packet */
 
-    for (uint32_t i = 0; i < 18; i++)
+    for (uint32_t i = 0; i < 26; i++)
     {
         while (!(USART1.SR & (1U << 7)));
 
